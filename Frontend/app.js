@@ -13,8 +13,11 @@
   let adminUsers = [];
   let dashAlertTimer = null;
   let dashAlertExitTimer = null;
-  let themeMode = localStorage.getItem(THEME_KEY) || "auto";
-  const themeQuery = window.matchMedia("(prefers-color-scheme: light)");
+  const storedTheme = localStorage.getItem(THEME_KEY);
+  let themeMode = ["dark", "light", "auto"].includes(storedTheme) ? storedTheme : "auto";
+  const themeQuery = window.matchMedia
+    ? window.matchMedia("(prefers-color-scheme: light)")
+    : null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -91,21 +94,22 @@
   }
 
   function applyTheme() {
-    const theme = themeMode === "auto" ? (themeQuery.matches ? "light" : "dark") : themeMode;
+    const theme = themeMode === "auto" ? (themeQuery?.matches ? "light" : "dark") : themeMode;
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
       "content",
       theme === "light" ? "#F2F2F2" : "#0B0B0D",
     );
 
-    [["dark", $("themeDark")], ["light", $("themeLight")], ["auto", $("themeAuto")]].forEach(
-      ([mode, button]) => button?.setAttribute("aria-pressed", String(themeMode === mode)),
-    );
+    document.querySelectorAll("[data-theme-mode]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.themeMode === themeMode));
+    });
     const labels = { dark: "oscuro", light: "claro", auto: "automático" };
     $("themeLabel").textContent = `Tema: ${labels[themeMode]}`;
   }
 
   function setThemeMode(mode) {
+    if (!["dark", "light", "auto"].includes(mode)) return;
     themeMode = mode;
     localStorage.setItem(THEME_KEY, mode);
     applyTheme();
@@ -788,17 +792,20 @@
       }
     });
 
-    $("themeDark").addEventListener("click", () => setThemeMode("dark"));
-    $("themeLight").addEventListener("click", () => setThemeMode("light"));
-    $("themeAuto").addEventListener("click", () => setThemeMode("auto"));
-    if (themeQuery.addEventListener) {
-      themeQuery.addEventListener("change", () => {
-        if (themeMode === "auto") applyTheme();
-      });
-    } else {
-      themeQuery.addListener(() => {
-        if (themeMode === "auto") applyTheme();
-      });
+    document.addEventListener("click", (event) => {
+      const chip = event.target.closest?.("[data-theme-mode]");
+      if (chip) setThemeMode(chip.dataset.themeMode);
+    });
+    if (themeQuery) {
+      if (themeQuery.addEventListener) {
+        themeQuery.addEventListener("change", () => {
+          if (themeMode === "auto") applyTheme();
+        });
+      } else {
+        themeQuery.addListener(() => {
+          if (themeMode === "auto") applyTheme();
+        });
+      }
     }
     applyTheme();
 

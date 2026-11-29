@@ -382,7 +382,7 @@ summary:focus-visible {
 .btn:hover:not(:disabled) {
   filter: brightness(1.12);
   transform: translateY(-1px);
-  box-shadow: 0 8px 18px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-lg);
 }
 
 .btn:active:not(:disabled) {
@@ -438,12 +438,24 @@ button:active:not(:disabled) {
   font-size: 0.8rem;
 }
 
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: rgb(255 77 77 / 0.4);
+  color: var(--accent);
+}
+
 .btn-chip {
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0.3rem 0.75rem;
   background: var(--surface);
   color: var(--accent);
   font-size: 0.75rem;
+}
+
+.btn-chip:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: rgb(255 77 77 / 0.45);
 }
 
 .link-button {
@@ -797,22 +809,58 @@ button:active:not(:disabled) {
 }
 
 .theme-chip {
-  min-height: 38px;
-  padding: 0.4rem 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.45rem 0.3rem;
   border: 1px solid var(--border);
-  border-radius: 0.7rem;
+  border-radius: 0.75rem;
   background: var(--surface-soft);
   color: var(--muted);
   font: inherit;
   font-size: 0.75rem;
   font-weight: 800;
   cursor: pointer;
+  transition: transform 0.16s ease, color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.theme-chip::before {
+  content: "";
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: currentColor;
+}
+
+#themeDark::before {
+  background: #0B0B0D;
+}
+
+#themeLight::before {
+  background: #F2F2F2;
+}
+
+#themeAuto::before {
+  background: linear-gradient(135deg, #0B0B0D 50%, #F2F2F2 50%);
+}
+
+.theme-chip:hover:not(:disabled) {
+  border-color: rgb(255 77 77 / 0.45);
+  color: var(--accent);
 }
 
 .theme-chip[aria-pressed="true"] {
   border-color: var(--accent);
   background: rgb(255 77 77 / 0.14);
+  box-shadow: 0 0 0 2px rgb(255 77 77 / 0.12), inset 0 1px 0 var(--sheen);
   color: var(--accent);
+}
+
+.theme-chip[aria-pressed="true"]::before {
+  border-color: var(--accent);
 }
 
 .menu-footer {
@@ -870,8 +918,13 @@ button:active:not(:disabled) {
 
 .btn-danger {
   background: rgb(255 77 77 / 0.18);
-  color: #FF4D4D;
+  color: var(--accent);
   border: 1px solid rgb(255 77 77 / 0.4);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn-small {

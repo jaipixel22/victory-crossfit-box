@@ -10,8 +10,9 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem("vcf_theme") || "auto";
-          var prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+          var stored = localStorage.getItem("vcf_theme");
+          var mode = ["dark", "light", "auto"].includes(stored) ? stored : "auto";
+          var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
           var theme = mode === "auto" ? (prefersLight ? "light" : "dark") : mode;
           document.documentElement.dataset.theme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
@@ -54,9 +55,9 @@
             <div class="menu-theme">
                 <p class="menu-eyebrow">Apariencia</p>
                 <div class="theme-options" role="group" aria-label="Modo de tema">
-                    <button type="button" id="themeDark" class="theme-chip" aria-pressed="false">Oscuro</button>
-                    <button type="button" id="themeLight" class="theme-chip" aria-pressed="false">Claro</button>
-                    <button type="button" id="themeAuto" class="theme-chip" aria-pressed="true">Auto</button>
+                    <button type="button" id="themeDark" class="theme-chip" data-theme-mode="dark" aria-pressed="false">Oscuro</button>
+                    <button type="button" id="themeLight" class="theme-chip" data-theme-mode="light" aria-pressed="false">Claro</button>
+                    <button type="button" id="themeAuto" class="theme-chip" data-theme-mode="auto" aria-pressed="true">Auto</button>
                 </div>
                 <p id="themeLabel" class="muted small">Tema: automático</p>
             </div>
