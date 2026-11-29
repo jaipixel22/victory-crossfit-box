@@ -14,6 +14,13 @@ class WODCreate(WODBase):
     pass
 
 
+class WODUpdate(BaseModel):
+    titulo: str | None = Field(default=None, min_length=1, max_length=100)
+    tipo: str | None = Field(default=None, min_length=1, max_length=50)
+    descripcion: str | None = Field(default=None, min_length=1)
+    fecha_programada: date | None = None
+
+
 class WODResponse(WODBase):
     model_config = ConfigDict(from_attributes=True)
 

@@ -18,6 +18,14 @@ class PlanCreate(PlanBase):
     pass
 
 
+class PlanUpdate(BaseModel):
+    nombre: str | None = Field(default=None, min_length=1, max_length=100)
+    precio: float | None = Field(default=None, gt=0)
+    duracion_dias: int | None = Field(default=None, gt=0)
+    descripcion: str | None = Field(default=None, max_length=255)
+    is_active: bool | None = None
+
+
 class PlanResponse(PlanBase):
     model_config = ConfigDict(from_attributes=True)
 

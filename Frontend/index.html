@@ -2,9 +2,9 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a">
-    <meta name="description" content="App móvil de Victory CrossFit Box: WODs, membresías y perfil del atleta.">
+    <meta name="description" content="App adaptable de Victory CrossFit Box: WODs, membresías, pagos y administración del Box.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f97316'/%3E%3Ctext x='16' y='22' font-size='16' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23020617'%3EV%3C/text%3E%3C/svg%3E">
     <title>Victory CrossFit Box</title>
     <link rel="stylesheet" href="styles.css">
@@ -67,6 +67,37 @@
                     <h2 class="section-title">Entrenamientos (WOD)</h2>
                     <button type="button" class="btn btn-chip" id="refreshWods">Actualizar</button>
                 </div>
+
+                <details id="adminWodPanel" class="admin-panel" hidden>
+                    <summary class="admin-summary">Gestionar WODs</summary>
+                    <form id="wodForm" class="form-stack">
+                        <input type="hidden" id="wodId">
+                        <div class="field">
+                            <label for="wodTitulo">Título</label>
+                            <input type="text" id="wodTitulo" required maxlength="100" placeholder="Ej: WOD de fuerza">
+                        </div>
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="wodTipo">Tipo</label>
+                                <input type="text" id="wodTipo" required maxlength="50" placeholder="Fuerza, Metcon, Cardio...">
+                            </div>
+                            <div class="field">
+                                <label for="wodFecha">Fecha</label>
+                                <input type="date" id="wodFecha" required>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="wodDescripcion">Descripción</label>
+                            <textarea id="wodDescripcion" required rows="4" placeholder="Detalla el entrenamiento"></textarea>
+                        </div>
+                        <div class="row-actions">
+                            <button type="submit" class="btn btn-primary" id="wodSubmit">Publicar WOD</button>
+                            <button type="button" class="btn btn-ghost" id="wodCancel" hidden>Cancelar edición</button>
+                        </div>
+                    </form>
+                    <div id="adminWodList" class="form-stack"></div>
+                </details>
+
                 <div id="wodsContainer" class="form-stack"></div>
                 <button type="button" class="btn btn-ghost" id="loadMoreWods" hidden>Cargar más</button>
             </section>
@@ -76,6 +107,47 @@
                 <div id="membershipStatusCard" class="card status-card">
                     <p class="muted small">Verificando estado de suscripción...</p>
                 </div>
+
+                <details id="adminPaymentPanel" class="admin-panel" hidden>
+                    <summary class="admin-summary">Pagos pendientes de aprobación</summary>
+                    <div id="pendingPayments" class="form-stack"></div>
+                </details>
+
+                <details id="adminPlanPanel" class="admin-panel" hidden>
+                    <summary class="admin-summary">Gestionar planes</summary>
+                    <form id="planForm" class="form-stack">
+                        <input type="hidden" id="planId">
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="planNombre">Nombre</label>
+                                <input type="text" id="planNombre" required maxlength="100" placeholder="Ej: Mensual">
+                            </div>
+                            <div class="field">
+                                <label for="planPrecio">Precio (USD)</label>
+                                <input type="number" id="planPrecio" required min="0.01" step="0.01" inputmode="decimal">
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="planDuracion">Duración (días)</label>
+                                <input type="number" id="planDuracion" required min="1" step="1" inputmode="numeric">
+                            </div>
+                            <label class="checkbox-field" for="planActivo">
+                                <input type="checkbox" id="planActivo" checked>
+                                <span>Plan activo</span>
+                            </label>
+                        </div>
+                        <div class="field">
+                            <label for="planDescripcion">Descripción</label>
+                            <textarea id="planDescripcion" rows="2" maxlength="255" placeholder="Opcional"></textarea>
+                        </div>
+                        <div class="row-actions">
+                            <button type="submit" class="btn btn-primary" id="planSubmit">Crear plan</button>
+                            <button type="button" class="btn btn-ghost" id="planCancel" hidden>Cancelar edición</button>
+                        </div>
+                    </form>
+                    <div id="adminPlanList" class="form-stack"></div>
+                </details>
 
                 <div class="card card-soft form-stack">
                     <h3 class="section-title">Reportar pago de plan</h3>
@@ -119,7 +191,26 @@
                         <span class="profile-label">Estado de cuenta</span>
                         <p><span id="profileStatus" class="badge badge-red">Sin membresía activa</span></p>
                     </div>
+                    <div>
+                        <span class="profile-label">Rol</span>
+                        <p><span id="profileRole" class="badge badge-blue" hidden>Administrador</span></p>
+                    </div>
                 </div>
+
+                <details id="adminUserPanel" class="admin-panel" hidden>
+                    <summary class="admin-summary">Permisos de administrador</summary>
+                    <div class="field">
+                        <label for="adminUserSelect">Selecciona un usuario</label>
+                        <select id="adminUserSelect">
+                            <option value="">Selecciona un usuario...</option>
+                        </select>
+                    </div>
+                    <div class="row-actions">
+                        <button type="button" class="btn btn-primary" id="grantAdminBtn">Dar permiso de admin</button>
+                        <button type="button" class="btn btn-danger" id="revokeAdminBtn">Quitar permiso</button>
+                    </div>
+                    <div id="adminUserList" class="form-stack"></div>
+                </details>
             </section>
         </main>
 

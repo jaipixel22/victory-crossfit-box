@@ -3,12 +3,12 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.auth import get_current_user
+from app.core.auth import get_current_admin, get_current_user
 from app.core.database import get_db
 from app.core.rate_limit import check_rate_limit
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.user import User
-from app.schemas.user import Token, UserCreate, UserResponse
+from app.schemas.user import AdminRoleUpdate, Token, UserCreate, UserResponse
 
 router = APIRouter(prefix="/users", tags=["Atletas / Usuarios"])
 
@@ -30,6 +30,37 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
             detail="El correo electrónico ya está registrado en el Box.",
         ) from None
     return new_user
+
+
+@router.get("/", response_model=list[UserResponse])
+def list_users(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    return db.query(User).order_by(User.id.asc()).all()
+
+
+@router.patch("/{user_id}/admin", response_model=UserResponse)
+def update_admin_role(
+    user_id: int,
+    role: AdminRoleUpdate,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado.")
+
+    if user.id == current_admin.id and not role.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No puedes quitarte tu propio permiso de administrador.",
+        )
+
+    user.is_admin = role.is_admin
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 @router.post("/login", response_model=Token)

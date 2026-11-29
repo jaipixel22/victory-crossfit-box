@@ -1,27 +1,20 @@
 (() => {
   const API_URL = window.VCF_API_URL || window.location.origin;
   const WOD_PAGE_SIZE = 10;
+  const ADMIN_PAGE_SIZE = 100;
 
   let token = localStorage.getItem("vcf_token");
   let currentUser = null;
   let currentMembership = null;
   let wodSkip = 0;
   let wodHasMore = false;
+  let isAdmin = false;
+  let adminUsers = [];
 
   const $ = (id) => document.getElementById(id);
 
   function setVisible(element, visible) {
-    element.hidden = !visible;
-  }
-
-  function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    })[char]);
+    if (element) element.hidden = !visible;
   }
 
   function normalizeError(data, status) {
@@ -68,6 +61,7 @@
   }
 
   function setBusy(button, busy) {
+    if (!button) return;
     button.disabled = busy;
     button.setAttribute("aria-busy", String(busy));
   }
@@ -88,6 +82,13 @@
     if (className) node.className = className;
     if (text !== undefined && text !== null) node.textContent = text;
     return node;
+  }
+
+  function actionButton(className, text, handler) {
+    const button = makeElement("button", className, text);
+    button.type = "button";
+    button.addEventListener("click", handler);
+    return button;
   }
 
   function toggleAuthMode() {
@@ -168,6 +169,8 @@
     token = null;
     currentUser = null;
     currentMembership = null;
+    isAdmin = false;
+    adminUsers = [];
     location.reload();
   }
 
@@ -179,6 +182,7 @@
     setVisible($("dashAlert"), false);
 
     await Promise.allSettled([loadProfile(), loadWods(true), loadMembershipData()]);
+    if (isAdmin) await loadAdminData();
   }
 
   async function loadProfile() {
@@ -186,8 +190,10 @@
     if (!result.ok) return;
 
     currentUser = result.data;
+    isAdmin = Boolean(currentUser.is_admin);
     $("profNombre").textContent = currentUser.nombre;
     $("profEmail").textContent = currentUser.email;
+    renderAdminVisibility();
     renderAccountStatus();
   }
 
@@ -205,6 +211,303 @@
     }
     badge.textContent = "Atleta al día";
     badge.className = "badge badge-green";
+  }
+
+  function renderAdminVisibility() {
+    ["adminWodPanel", "adminPaymentPanel", "adminPlanPanel", "adminUserPanel"].forEach((id) => {
+      setVisible($(id), isAdmin);
+    });
+    setVisible($("profileRole"), isAdmin);
+  }
+
+  async function loadAdminData() {
+    await loadAdminUsers();
+    await Promise.allSettled([loadAdminWods(), loadAdminPlans(), loadPendingPayments()]);
+  }
+
+  async function loadAdminUsers() {
+    const result = await apiFetch("/users/");
+    if (!result.ok) return;
+
+    adminUsers = Array.isArray(result.data) ? result.data : [];
+    const select = $("adminUserSelect");
+    select.replaceChildren(new Option("Selecciona un usuario...", ""));
+    adminUsers.forEach((user) => {
+      select.add(new Option(`${user.nombre} · ${user.email}`, String(user.id)));
+    });
+    renderAdminUserList();
+  }
+
+  function renderAdminUserList() {
+    const list = $("adminUserList");
+    list.replaceChildren();
+
+    if (adminUsers.length === 0) {
+      list.append(makeElement("p", "muted small", "No hay usuarios registrados."));
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    adminUsers.forEach((user) => {
+      const row = makeElement("div", "admin-row");
+      const main = makeElement("div", "admin-title");
+      main.append(
+        makeElement("span", "", `${user.nombre} · ${user.email}`),
+        makeElement("span", "admin-meta", user.is_admin ? "Administrador" : "Atleta"),
+      );
+
+      const actions = makeElement("div", "admin-actions");
+      if (!user.is_admin) {
+        actions.append(actionButton("btn btn-chip btn-small", "Dar admin", () => setAdminRole(user.id, true)));
+      } else {
+        const revoke = actionButton("btn btn-ghost btn-small", "Quitar admin", () => setAdminRole(user.id, false));
+        if (currentUser && user.id === currentUser.id) {
+          revoke.disabled = true;
+          revoke.title = "No puedes quitarte tu propio permiso de administrador";
+        }
+        actions.append(revoke);
+      }
+
+      row.append(main, actions);
+      fragment.append(row);
+    });
+    list.append(fragment);
+  }
+
+  async function setAdminRole(userId, grant) {
+    const result = await apiFetch(`/users/${userId}/admin`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_admin: grant }),
+    });
+    if (!result.ok) return showDashAlert(result.error);
+
+    showDashAlert(grant ? "Permiso de administrador concedido." : "Permiso retirado.", "success");
+    await Promise.all([loadAdminUsers(), loadProfile()]);
+  }
+
+  async function loadAdminWods() {
+    const result = await apiFetch(`/wods/?skip=0&limit=${ADMIN_PAGE_SIZE}`);
+    const list = $("adminWodList");
+
+    if (!result.ok) {
+      list.replaceChildren(makeElement("p", "alert error", result.error));
+      return;
+    }
+
+    const wods = Array.isArray(result.data) ? result.data : [];
+    list.replaceChildren();
+    if (wods.length === 0) {
+      list.append(makeElement("p", "muted small", "No hay WODs para administrar."));
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    wods.forEach((wod) => {
+      const row = makeElement("div", "admin-row");
+      const main = makeElement("div", "admin-title");
+      main.append(
+        makeElement("span", "", `${wod.titulo} · ${wod.tipo}`),
+        makeElement("span", "admin-meta", formatDate(wod.fecha_programada)),
+      );
+
+      const actions = makeElement("div", "admin-actions");
+      actions.append(
+        actionButton("btn btn-chip btn-small", "Editar", () => fillWodForm(wod)),
+        actionButton("btn btn-danger btn-small", "Eliminar", () => handleWodDelete(wod.id)),
+      );
+
+      row.append(main, actions);
+      fragment.append(row);
+    });
+    list.append(fragment);
+  }
+
+  function fillWodForm(wod) {
+    $("wodId").value = String(wod.id);
+    $("wodTitulo").value = wod.titulo;
+    $("wodTipo").value = wod.tipo;
+    $("wodFecha").value = wod.fecha_programada;
+    $("wodDescripcion").value = wod.descripcion;
+    $("wodSubmit").textContent = "Guardar cambios";
+    setVisible($("wodCancel"), true);
+    $("adminWodPanel").open = true;
+    $("wodTitulo").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function resetWodForm() {
+    $("wodForm").reset();
+    $("wodId").value = "";
+    $("wodFecha").value = new Date().toISOString().slice(0, 10);
+    $("wodSubmit").textContent = "Publicar WOD";
+    setVisible($("wodCancel"), false);
+  }
+
+  async function handleWodSubmit(event) {
+    event.preventDefault();
+    const button = event.submitter || $("wodSubmit");
+    setBusy(button, true);
+
+    const wodId = $("wodId").value;
+    const payload = {
+      titulo: $("wodTitulo").value.trim(),
+      tipo: $("wodTipo").value.trim(),
+      descripcion: $("wodDescripcion").value.trim(),
+      fecha_programada: $("wodFecha").value,
+    };
+    const result = await apiFetch(wodId ? `/wods/${wodId}` : "/wods/", {
+      method: wodId ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    setBusy(button, false);
+
+    if (!result.ok) return showDashAlert(result.error);
+    resetWodForm();
+    showDashAlert(wodId ? "WOD actualizado." : "WOD publicado.", "success");
+    await Promise.all([loadWods(true), loadAdminWods()]);
+  }
+
+  async function handleWodDelete(wodId) {
+    if (!confirm("¿Eliminar este WOD?")) return;
+
+    const result = await apiFetch(`/wods/${wodId}`, { method: "DELETE" });
+    if (!result.ok) return showDashAlert(result.error);
+
+    showDashAlert("WOD eliminado.", "success");
+    await Promise.all([loadWods(true), loadAdminWods()]);
+  }
+
+  async function loadAdminPlans() {
+    const result = await apiFetch("/memberships/plans/admin");
+    const list = $("adminPlanList");
+
+    if (!result.ok) {
+      list.replaceChildren(makeElement("p", "alert error", result.error));
+      return;
+    }
+
+    const plans = Array.isArray(result.data) ? result.data : [];
+    list.replaceChildren();
+    if (plans.length === 0) {
+      list.append(makeElement("p", "muted small", "No hay planes para administrar."));
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    plans.forEach((plan) => {
+      const row = makeElement("div", "admin-row");
+      const main = makeElement("div", "admin-title");
+      main.append(
+        makeElement("span", "", `${plan.nombre} · ${formatMoney(plan.precio)} · ${plan.duracion_dias} días`),
+        makeElement("span", "admin-meta", plan.is_active ? "Activo" : "Inactivo"),
+      );
+
+      const actions = makeElement("div", "admin-actions");
+      actions.append(actionButton("btn btn-chip btn-small", "Editar", () => fillPlanForm(plan)));
+      row.append(main, actions);
+      fragment.append(row);
+    });
+    list.append(fragment);
+  }
+
+  function fillPlanForm(plan) {
+    $("planId").value = String(plan.id);
+    $("planNombre").value = plan.nombre;
+    $("planPrecio").value = String(plan.precio);
+    $("planDuracion").value = String(plan.duracion_dias);
+    $("planDescripcion").value = plan.descripcion || "";
+    $("planActivo").checked = Boolean(plan.is_active);
+    $("planSubmit").textContent = "Guardar cambios";
+    setVisible($("planCancel"), true);
+    $("adminPlanPanel").open = true;
+    $("planNombre").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function resetPlanForm() {
+    $("planForm").reset();
+    $("planId").value = "";
+    $("planActivo").checked = true;
+    $("planSubmit").textContent = "Crear plan";
+    setVisible($("planCancel"), false);
+  }
+
+  async function handlePlanSubmit(event) {
+    event.preventDefault();
+    const button = event.submitter || $("planSubmit");
+    setBusy(button, true);
+
+    const planId = $("planId").value;
+    const payload = {
+      nombre: $("planNombre").value.trim(),
+      precio: Number($("planPrecio").value),
+      duracion_dias: Number($("planDuracion").value),
+      descripcion: $("planDescripcion").value.trim() || null,
+      is_active: $("planActivo").checked,
+    };
+    const result = await apiFetch(planId ? `/memberships/plans/${planId}` : "/memberships/plans", {
+      method: planId ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    setBusy(button, false);
+
+    if (!result.ok) return showDashAlert(result.error);
+    resetPlanForm();
+    showDashAlert(planId ? "Plan actualizado." : "Plan creado.", "success");
+    await Promise.all([loadAdminPlans(), loadMembershipData()]);
+  }
+
+  async function loadPendingPayments() {
+    const result = await apiFetch("/memberships/payments/pending");
+    const list = $("pendingPayments");
+
+    if (!result.ok) {
+      list.replaceChildren(makeElement("p", "alert error", result.error));
+      return;
+    }
+
+    const payments = Array.isArray(result.data) ? result.data : [];
+    list.replaceChildren();
+    if (payments.length === 0) {
+      list.append(makeElement("p", "muted small", "No hay pagos pendientes."));
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    payments.forEach((payment) => {
+      const user = adminUsers.find((item) => item.id === payment.user_id);
+      const row = makeElement("div", "admin-row");
+      const main = makeElement("div", "admin-title");
+      main.append(
+        makeElement("span", "", `${user ? user.email : `Usuario #${payment.user_id}`} · ${formatMoney(payment.monto_pagado)}`),
+        makeElement(
+          "span",
+          "admin-meta",
+          `${payment.metodo_pago} · ${formatDate(payment.fecha_inicio)} - ${formatDate(payment.fecha_fin)}${payment.referencia ? ` · Ref. ${payment.referencia}` : ""}`,
+        ),
+      );
+
+      const actions = makeElement("div", "admin-actions");
+      actions.append(
+        actionButton("btn btn-chip btn-small", "Aprobar", () => handlePaymentDecision(payment.id, "approve")),
+        actionButton("btn btn-danger btn-small", "Rechazar", () => handlePaymentDecision(payment.id, "reject")),
+      );
+
+      row.append(main, actions);
+      fragment.append(row);
+    });
+    list.append(fragment);
+  }
+
+  async function handlePaymentDecision(paymentId, decision) {
+    const result = await apiFetch(`/memberships/payments/${paymentId}/${decision}`, {
+      method: "PATCH",
+    });
+    if (!result.ok) return showDashAlert(result.error);
+
+    showDashAlert(decision === "approve" ? "Pago aprobado." : "Pago rechazado.", "success");
+    await Promise.all([loadPendingPayments(), loadMembershipData()]);
   }
 
   async function loadWods(reset = false) {
@@ -349,10 +652,31 @@
     });
   }
 
+  function selectedAdminUserId() {
+    const userId = Number($("adminUserSelect").value);
+    if (!userId) {
+      showDashAlert("Selecciona un usuario de la lista.");
+      return null;
+    }
+    return userId;
+  }
+
   function init() {
     $("loginForm").addEventListener("submit", handleLogin);
     $("registerForm").addEventListener("submit", handleRegister);
     $("payForm").addEventListener("submit", handlePayment);
+    $("wodForm").addEventListener("submit", handleWodSubmit);
+    $("planForm").addEventListener("submit", handlePlanSubmit);
+    $("wodCancel").addEventListener("click", resetWodForm);
+    $("planCancel").addEventListener("click", resetPlanForm);
+    $("grantAdminBtn").addEventListener("click", () => {
+      const userId = selectedAdminUserId();
+      if (userId) setAdminRole(userId, true);
+    });
+    $("revokeAdminBtn").addEventListener("click", () => {
+      const userId = selectedAdminUserId();
+      if (userId) setAdminRole(userId, false);
+    });
     $("showRegister").addEventListener("click", toggleAuthMode);
     $("showLogin").addEventListener("click", toggleAuthMode);
     $("btnLogout").addEventListener("click", logout);
@@ -362,6 +686,8 @@
       button.addEventListener("click", () => switchTab(button.dataset.tab));
     });
 
+    resetWodForm();
+    resetPlanForm();
     if (token) showDashboard();
   }
 

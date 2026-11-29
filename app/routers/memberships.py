@@ -9,7 +9,13 @@ from app.core.auth import get_current_admin, get_current_user
 from app.core.database import get_db
 from app.models.membership import MembershipPayment, PaymentStatus, Plan
 from app.models.user import User
-from app.schemas.membership import PaymentCreate, PaymentResponse, PlanCreate, PlanResponse
+from app.schemas.membership import (
+    PaymentCreate,
+    PaymentResponse,
+    PlanCreate,
+    PlanResponse,
+    PlanUpdate,
+)
 
 router = APIRouter(prefix="/memberships", tags=["Membresías y Pagos"])
 
@@ -29,6 +35,32 @@ def create_plan(
 ):
     db_plan = Plan(**plan.model_dump())
     db.add(db_plan)
+    db.commit()
+    db.refresh(db_plan)
+    return db_plan
+
+
+@router.get("/plans/admin", response_model=list[PlanResponse])
+def get_all_plans(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    return db.query(Plan).order_by(Plan.id.desc()).all()
+
+
+@router.patch("/plans/{plan_id}", response_model=PlanResponse)
+def update_plan(
+    plan_id: int,
+    plan_update: PlanUpdate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    db_plan = db.query(Plan).filter(Plan.id == plan_id).first()
+    if not db_plan:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan no encontrado.")
+
+    for field, value in plan_update.model_dump(exclude_unset=True).items():
+        setattr(db_plan, field, value)
     db.commit()
     db.refresh(db_plan)
     return db_plan

@@ -26,6 +26,10 @@ class UserResponse(UserBase):
     created_at: datetime
 
 
+class AdminRoleUpdate(BaseModel):
+    is_admin: bool
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str

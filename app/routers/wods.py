@@ -1,14 +1,14 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_admin
 from app.core.database import get_db
 from app.models.user import User
 from app.models.wod import WOD
-from app.schemas.wod import WODCreate, WODResponse
+from app.schemas.wod import WODCreate, WODResponse, WODUpdate
 
 router = APIRouter(prefix="/wods", tags=["WODs (Entrenamientos)"])
 
@@ -24,6 +24,38 @@ def create_wod(
     db.commit()
     db.refresh(db_wod)
     return db_wod
+
+
+@router.patch("/{wod_id}", response_model=WODResponse)
+def update_wod(
+    wod_id: int,
+    wod_update: WODUpdate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    db_wod = db.query(WOD).filter(WOD.id == wod_id).first()
+    if not db_wod:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="WOD no encontrado.")
+
+    for field, value in wod_update.model_dump(exclude_unset=True).items():
+        setattr(db_wod, field, value)
+    db.commit()
+    db.refresh(db_wod)
+    return db_wod
+
+
+@router.delete("/{wod_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_wod(
+    wod_id: int,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    db_wod = db.query(WOD).filter(WOD.id == wod_id).first()
+    if not db_wod:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="WOD no encontrado.")
+
+    db.delete(db_wod)
+    db.commit()
 
 
 @router.get("/", response_model=list[WODResponse])
