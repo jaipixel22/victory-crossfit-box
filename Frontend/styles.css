@@ -86,6 +86,10 @@ body {
   padding: clamp(0.85rem, 4vw, 1.25rem);
 }
 
+#dashboardScreen {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+
 .auth-screen {
   display: flex;
   flex-direction: column;
@@ -186,11 +190,43 @@ summary:focus-visible {
   font: inherit;
   font-weight: 800;
   cursor: pointer;
-  transition: filter 0.15s ease;
+  transition: transform 0.16s ease, filter 0.16s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  will-change: transform;
 }
 
 .btn:hover:not(:disabled) {
-  filter: brightness(1.1);
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.25);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.94);
+  filter: brightness(1.2);
+}
+
+button {
+  transition: transform 0.16s ease, color 0.16s ease, background-color 0.16s ease, filter 0.16s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.is-pressed {
+  animation: button-pulse 0.28s ease;
+}
+
+@keyframes button-pulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.92); filter: brightness(1.25); }
+  100% { transform: scale(1); }
+}
+
+@keyframes nav-pop {
+  0% { transform: translateY(0) scale(0.94); }
+  60% { transform: translateY(-3px) scale(1.06); }
+  100% { transform: translateY(0) scale(1); }
 }
 
 .btn:disabled {
@@ -399,24 +435,33 @@ summary:focus-visible {
 
 .nav {
   position: fixed;
-  bottom: 0;
+  bottom: calc(0.9rem + env(safe-area-inset-bottom));
   left: 50%;
   z-index: 20;
   display: flex;
   justify-content: space-around;
-  width: min(100%, var(--app-max));
+  align-items: center;
+  width: min(calc(100% - 1.5rem), 26rem);
+  padding: 0.6rem 0.5rem;
+  border: 1px solid rgb(148 163 184 / 0.22);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgb(30 41 59 / 0.82), rgb(2 6 23 / 0.7));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 18px 40px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(14px) saturate(140%);
   transform: translateX(-50%);
-  padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
-  background: #020617;
-  border-top: 1px solid var(--border);
 }
 
 .nav-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0.15rem;
+  min-width: 4.5rem;
+  min-height: 44px;
   border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font-size: 0.75rem;
@@ -424,8 +469,26 @@ summary:focus-visible {
   cursor: pointer;
 }
 
+.nav-item::after {
+  content: "";
+  position: absolute;
+  bottom: 0.15rem;
+  left: 50%;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateX(-50%) scale(0);
+  transition: transform 0.22s ease;
+}
+
 .nav-item[aria-selected="true"] {
   color: var(--accent);
+  animation: nav-pop 0.32s ease;
+}
+
+.nav-item[aria-selected="true"]::after {
+  transform: translateX(-50%) scale(1);
 }
 
 .emoji {
@@ -563,7 +626,7 @@ summary:focus-visible {
   }
 
   .nav {
-    padding: 0.5rem 0 calc(0.5rem + env(safe-area-inset-bottom));
+    padding: 0.5rem 0.4rem;
   }
 
   .nav-item {
@@ -581,8 +644,7 @@ summary:focus-visible {
   }
 
   .nav {
-    padding-top: 0.4rem;
-    padding-bottom: calc(0.4rem + env(safe-area-inset-bottom));
+    padding: 0.4rem 0.5rem;
   }
 
   .emoji {
@@ -603,12 +665,22 @@ summary:focus-visible {
   }
 
   .nav {
-    bottom: 1rem;
-    border-radius: 999px;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 
   .profile-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

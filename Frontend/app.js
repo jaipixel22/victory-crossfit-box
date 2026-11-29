@@ -66,6 +66,12 @@
     button.setAttribute("aria-busy", String(busy));
   }
 
+  function pressFeedback(button) {
+    button.classList.remove("is-pressed");
+    void button.offsetWidth;
+    button.classList.add("is-pressed");
+  }
+
   function formatDate(value) {
     if (!value) return "-";
     const date = new Date(`${value}T00:00:00`);
@@ -662,6 +668,21 @@
   }
 
   function init() {
+    document.addEventListener("pointerdown", (event) => {
+      const button = event.target.closest?.("button");
+      if (button && !button.disabled) pressFeedback(button);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const button = event.target.closest?.("button");
+      if (button && !button.disabled) pressFeedback(button);
+    });
+    document.addEventListener("animationend", (event) => {
+      if (event.animationName === "button-pulse") {
+        event.target.classList.remove("is-pressed");
+      }
+    });
+
     $("loginForm").addEventListener("submit", handleLogin);
     $("registerForm").addEventListener("submit", handleRegister);
     $("payForm").addEventListener("submit", handlePayment);
