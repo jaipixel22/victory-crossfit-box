@@ -228,6 +228,35 @@ body {
   color: #F2F2F2;
 }
 
+.alert.alert-pop {
+  animation: alert-pop 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.alert.is-leaving {
+  animation: alert-out 0.22s ease-in both;
+}
+
+@keyframes alert-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.6rem) scale(0.96);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(0) scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes alert-out {
+  to {
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.97);
+  }
+}
+
 .form-stack {
   display: flex;
   flex-direction: column;

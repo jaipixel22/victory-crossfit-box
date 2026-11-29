@@ -10,6 +10,8 @@
   let wodHasMore = false;
   let isAdmin = false;
   let adminUsers = [];
+  let dashAlertTimer = null;
+  let dashAlertExitTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -53,11 +55,36 @@
     setVisible(alertBox, true);
   }
 
-  function showDashAlert(message, type = "error") {
+  function hideDashAlert(immediate = false) {
     const alertBox = $("dashAlert");
+    clearTimeout(dashAlertTimer);
+    clearTimeout(dashAlertExitTimer);
+    if (!alertBox || alertBox.hidden) return;
+
+    if (immediate) {
+      alertBox.classList.remove("is-leaving", "alert-pop");
+      setVisible(alertBox, false);
+      return;
+    }
+
+    alertBox.classList.add("is-leaving");
+    dashAlertExitTimer = setTimeout(() => {
+      alertBox.classList.remove("is-leaving", "alert-pop");
+      setVisible(alertBox, false);
+    }, 220);
+  }
+
+  function showDashAlert(message, type = "error", duration = 2000) {
+    const alertBox = $("dashAlert");
+    clearTimeout(dashAlertTimer);
+    clearTimeout(dashAlertExitTimer);
+
+    alertBox.classList.remove("is-leaving", "alert-pop");
     alertBox.textContent = message;
-    alertBox.className = `alert ${type === "success" ? "success" : "error"}`;
+    alertBox.className = `alert alert-pop ${type === "success" ? "success" : "error"}`;
     setVisible(alertBox, true);
+    void alertBox.offsetWidth;
+    dashAlertTimer = setTimeout(() => hideDashAlert(), duration);
   }
 
   function setBusy(button, busy) {
@@ -207,7 +234,7 @@
     setVisible($("btnLogout"), true);
     setVisible($("btnMenu"), true);
     setVisible($("brandMark"), true);
-    setVisible($("dashAlert"), false);
+    hideDashAlert(true);
 
     await Promise.allSettled([loadProfile(), loadWods(true), loadMembershipData()]);
     if (isAdmin) await loadAdminData();
@@ -581,6 +608,10 @@
     const wods = Array.isArray(result.data) ? result.data : [];
     if (reset && wods.length === 0) {
       container.replaceChildren(makeElement("p", "muted small", "No hay WODs publicados aún."));
+      wodSkip = 0;
+      wodHasMore = false;
+      setVisible(button, false);
+      return;
     }
 
     const fragment = document.createDocumentFragment();
@@ -596,7 +627,8 @@
       card.append(head, makeElement("p", "wod-desc", wod.descripcion));
       fragment.append(card);
     });
-    if (!reset || wods.length > 0) container.append(fragment);
+    if (reset) container.replaceChildren(fragment);
+    else container.append(fragment);
 
     wodSkip += wods.length;
     wodHasMore = wods.length === WOD_PAGE_SIZE;
