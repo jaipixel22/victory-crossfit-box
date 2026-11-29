@@ -72,6 +72,25 @@
     button.classList.add("is-pressed");
   }
 
+  function openMenu() {
+    setVisible($("menuOverlay"), true);
+    setVisible($("sideMenu"), true);
+    $("btnMenu").setAttribute("aria-expanded", "true");
+    $("btnMenu").setAttribute("aria-label", "Cerrar menú");
+  }
+
+  function closeMenu() {
+    setVisible($("menuOverlay"), false);
+    setVisible($("sideMenu"), false);
+    $("btnMenu").setAttribute("aria-expanded", "false");
+    $("btnMenu").setAttribute("aria-label", "Abrir menú");
+  }
+
+  function toggleMenu() {
+    if ($("sideMenu").hidden) openMenu();
+    else closeMenu();
+  }
+
   function formatDate(value) {
     if (!value) return "-";
     const date = new Date(`${value}T00:00:00`);
@@ -181,10 +200,12 @@
   }
 
   async function showDashboard() {
+    closeMenu();
     setVisible($("authScreen"), false);
     setVisible($("dashboardScreen"), true);
     setVisible($("bottomNav"), true);
     setVisible($("btnLogout"), true);
+    setVisible($("btnMenu"), true);
     setVisible($("dashAlert"), false);
 
     await Promise.allSettled([loadProfile(), loadWods(true), loadMembershipData()]);
@@ -199,6 +220,7 @@
     isAdmin = Boolean(currentUser.is_admin);
     $("profNombre").textContent = currentUser.nombre;
     $("profEmail").textContent = currentUser.email;
+    $("menuUser").textContent = `${currentUser.nombre} · ${currentUser.email}`;
     renderAdminVisibility();
     renderAccountStatus();
   }
@@ -653,9 +675,12 @@
       const suffix = name.charAt(0).toUpperCase() + name.slice(1);
       const panel = $(`tab${suffix}`);
       const button = $(`nav${suffix}`);
+      const menuButton = $(`menu${suffix}`);
       setVisible(panel, name === tab);
       button.setAttribute("aria-selected", String(name === tab));
+      if (menuButton) menuButton.setAttribute("aria-selected", String(name === tab));
     });
+    closeMenu();
   }
 
   function selectedAdminUserId() {
@@ -673,6 +698,7 @@
       if (button && !button.disabled) pressFeedback(button);
     });
     document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") return closeMenu();
       if (event.key !== "Enter" && event.key !== " ") return;
       const button = event.target.closest?.("button");
       if (button && !button.disabled) pressFeedback(button);
@@ -700,7 +726,10 @@
     });
     $("showRegister").addEventListener("click", toggleAuthMode);
     $("showLogin").addEventListener("click", toggleAuthMode);
+    $("btnMenu").addEventListener("click", toggleMenu);
+    $("menuOverlay").addEventListener("click", closeMenu);
     $("btnLogout").addEventListener("click", logout);
+    $("menuLogout").addEventListener("click", logout);
     $("refreshWods").addEventListener("click", () => loadWods(true));
     $("loadMoreWods").addEventListener("click", () => loadWods(false));
     document.querySelectorAll("[data-tab]").forEach((button) => {

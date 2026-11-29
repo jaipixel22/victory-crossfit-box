@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#0B0B0D">
     <meta name="description" content="App adaptable de Victory CrossFit Box: WODs, membresías, pagos y administración del Box.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f97316'/%3E%3Ctext x='16' y='22' font-size='16' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23020617'%3EV%3C/text%3E%3C/svg%3E">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23C1121F'/%3E%3Ctext x='16' y='22' font-size='16' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23F2F2F2'%3EV%3C/text%3E%3C/svg%3E">
     <title>Victory CrossFit Box</title>
     <link rel="stylesheet" href="styles.css">
     <script src="app.js" defer></script>
@@ -13,12 +13,34 @@
 <body>
     <div class="app-shell">
         <header class="app-header">
-            <div class="brand">
-                <span class="brand-mark">VCF</span>
-                <h1 class="brand-title">VICTORY <span class="accent">BOX</span></h1>
+            <div class="header-actions">
+                <button type="button" id="btnMenu" class="btn-menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu" hidden>
+                    <span class="hamburger" aria-hidden="true"><span></span><span></span><span></span></span>
+                </button>
+                <div class="brand">
+                    <span class="brand-mark">VCF</span>
+                    <h1 class="brand-title">VICTORY <span class="accent">BOX</span></h1>
+                </div>
             </div>
             <button type="button" id="btnLogout" class="btn btn-ghost" hidden>Salir</button>
         </header>
+
+        <div id="menuOverlay" class="menu-overlay" hidden></div>
+        <aside id="sideMenu" class="side-menu" aria-label="Opciones y perfil" hidden>
+            <div>
+                <p class="menu-eyebrow">Victory CrossFit Box</p>
+                <h2 class="menu-title">Opciones</h2>
+            </div>
+            <div class="menu-list">
+                <button type="button" id="menuWods" class="menu-item" data-tab="wods" role="tab" aria-selected="true" aria-controls="tabWods"><span class="menu-dot" aria-hidden="true"></span>WODs</button>
+                <button type="button" id="menuMembership" class="menu-item" data-tab="membership" role="tab" aria-selected="false" aria-controls="tabMembership"><span class="menu-dot" aria-hidden="true"></span>Membresía</button>
+                <button type="button" id="menuProfile" class="menu-item" data-tab="profile" role="tab" aria-selected="false" aria-controls="tabProfile"><span class="menu-dot" aria-hidden="true"></span>Perfil</button>
+            </div>
+            <div class="menu-footer">
+                <p id="menuUser" class="menu-user">-</p>
+                <button type="button" class="btn btn-ghost" id="menuLogout">Salir</button>
+            </div>
+        </aside>
 
         <main id="authScreen" class="screen auth-screen">
             <div class="auth-intro">
