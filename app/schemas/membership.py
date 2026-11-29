@@ -1,42 +1,50 @@
-from pydantic import BaseModel
-from typing import Optional
 from datetime import date, datetime
+from typing import Literal
 
-# --- Esquemas para Planes ---
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+from app.models.membership import PaymentStatus
+
+
 class PlanBase(BaseModel):
-    nombre: str
-    precio: float
-    duracion_dias: int
-    descripcion: Optional[str] = None
+    nombre: str = Field(min_length=1, max_length=100)
+    precio: float = Field(gt=0)
+    duracion_dias: int = Field(gt=0)
+    descripcion: str | None = Field(default=None, max_length=255)
     is_active: bool = True
+
 
 class PlanCreate(PlanBase):
     pass
 
+
 class PlanResponse(PlanBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
 
-    class Config:
-        from_attributes = True
 
-# --- Esquemas para Pagos y Membresías ---
 class PaymentCreate(BaseModel):
-    plan_id: int
-    metodo_pago: str             # Ej: "Pago Móvil", "Zelle", "Efectivo"
-    referencia: Optional[str] = None
-    fecha_inicio: Optional[date] = None  # Si no se envía, inicia hoy
+    plan_id: int = Field(gt=0)
+    metodo_pago: Literal["Pago Móvil", "Zelle", "Efectivo", "Transferencia"]
+    referencia: str | None = Field(default=None, max_length=100)
+
 
 class PaymentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True, use_enum_values=True)
+
     id: int
     user_id: int
     plan_id: int
     monto_pagado: float
     metodo_pago: str
-    referencia: Optional[str]
-    estado: str
+    referencia: str | None
+    estado: PaymentStatus
     fecha_inicio: date
     fecha_fin: date
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    @computed_field
+    @property
+    def is_current(self) -> bool:
+        return self.estado == PaymentStatus.ACTIVO and self.fecha_fin >= date.today()

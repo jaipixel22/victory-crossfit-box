@@ -1,38 +1,54 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-import os
-from app.core.database import engine, Base
-from app.models import user, wod, membership
-from app.routers import users, wods, memberships
 
-Base.metadata.create_all(bind=engine)
+from app.core.config import settings
+from app.core.database import init_db
+from app.routers import memberships, users, wods
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "Frontend"
+if not FRONTEND_DIR.is_dir():
+    raise RuntimeError(f"No se encontró la carpeta Frontend en {FRONTEND_DIR}")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if settings.AUTO_CREATE_TABLES:
+        init_db()
+    yield
+
 
 app = FastAPI(
-    title="Victory CrossFit Box API",
-    description="Backend para la gestión de atletas, WODs, reservas y membresías.",
-    version="1.0.0"
+    title=settings.PROJECT_NAME,
+    description="Backend para la gestión de atletas, WODs y membresías.",
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
-# Configuración de CORS para permitir conexiones desde navegadores y teléfonos
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # En producción se restringe al dominio del Box
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
-# Rutas de la API
 app.include_router(users.router)
 app.include_router(wods.router)
 app.include_router(memberships.router)
 
-# Servir la interfaz móvil desde la ruta /app (corregido a "Frontend" con F mayúscula)
-os.makedirs("Frontend", exist_ok=True)
-app.mount("/app", StaticFiles(directory="Frontend", html=True), name="frontend")
 
 @app.get("/")
 def read_root():
     return {"mensaje": "API activa. Entra a /app para ver la interfaz móvil."}
-    return {"mensaje": "API activa. Entra a /app para ver la interfaz móvil."}
+
+
+@app.get("/healthz")
+def healthz():
+    return {"status": "ok"}
+
+
+app.mount("/app", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
