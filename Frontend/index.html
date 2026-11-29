@@ -34,6 +34,7 @@
             <div class="menu-list">
                 <button type="button" id="menuWods" class="menu-item" data-tab="wods" role="tab" aria-selected="true" aria-controls="tabWods"><span class="menu-dot" aria-hidden="true"></span>WODs</button>
                 <button type="button" id="menuMembership" class="menu-item" data-tab="membership" role="tab" aria-selected="false" aria-controls="tabMembership"><span class="menu-dot" aria-hidden="true"></span>Membresía</button>
+                <button type="button" id="menuLocation" class="menu-item" data-tab="location" role="tab" aria-selected="false" aria-controls="tabLocation"><span class="menu-dot" aria-hidden="true"></span>Cómo ubicar el Box</button>
                 <button type="button" id="menuProfile" class="menu-item" data-tab="profile" role="tab" aria-selected="false" aria-controls="tabProfile"><span class="menu-dot" aria-hidden="true"></span>Perfil</button>
             </div>
             <div class="menu-footer">
@@ -198,6 +199,24 @@
                 </div>
             </section>
 
+            <section id="tabLocation" class="section" role="tabpanel" aria-labelledby="navLocation" hidden>
+                <h2 class="section-title">Cómo ubicar el Box</h2>
+                <div class="card card-soft form-stack">
+                    <p class="muted small">
+                        Abre la ubicación exacta en Google Maps para ver el pin del local, calcular la ruta desde tu posición actual y revisar las referencias de acceso.
+                    </p>
+                    <ol class="steps-list">
+                        <li>Toca el botón para abrir Google Maps.</li>
+                        <li>Activa la ubicación de tu teléfono para obtener la mejor ruta.</li>
+                        <li>Sigue las indicaciones y busca la entrada principal del Box al llegar.</li>
+                    </ol>
+                    <p class="muted small">
+                        Si vas en carro, revisa las opciones de parqueo cercanas antes de salir. Llega con unos minutos de anticipación para prepararte entrenar.
+                    </p>
+                    <a class="btn btn-primary" id="btnMaps" href="https://maps.app.goo.gl/XYHNeSGYcb6SvGGr8" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>
+                </div>
+            </section>
+
             <section id="tabProfile" class="section" role="tabpanel" aria-labelledby="navProfile" hidden>
                 <h2 class="section-title">Perfil del atleta</h2>
                 <div class="card profile-grid">
@@ -242,6 +261,9 @@
             </button>
             <button type="button" class="nav-item" id="navMembership" data-tab="membership" role="tab" aria-selected="false" aria-controls="tabMembership">
                 <span class="emoji" aria-hidden="true">💳</span>Membresía
+            </button>
+            <button type="button" class="nav-item" id="navLocation" data-tab="location" role="tab" aria-selected="false" aria-controls="tabLocation">
+                <span class="nav-dot" aria-hidden="true"></span>Ubicación
             </button>
             <button type="button" class="nav-item" id="navProfile" data-tab="profile" role="tab" aria-selected="false" aria-controls="tabProfile">
                 <span class="emoji" aria-hidden="true">👤</span>Perfil

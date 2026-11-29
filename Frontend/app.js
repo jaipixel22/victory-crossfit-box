@@ -671,7 +671,7 @@
   }
 
   function switchTab(tab) {
-    ["wods", "membership", "profile"].forEach((name) => {
+    ["wods", "membership", "location", "profile"].forEach((name) => {
       const suffix = name.charAt(0).toUpperCase() + name.slice(1);
       const panel = $(`tab${suffix}`);
       const button = $(`nav${suffix}`);

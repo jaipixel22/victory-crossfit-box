@@ -194,6 +194,22 @@ body {
   gap: 1rem;
 }
 
+.steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.steps-list li::marker {
+  color: var(--accent);
+  font-weight: 800;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -236,11 +252,15 @@ summary:focus-visible {
 }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: 0.8rem;
   padding: 0.8rem 1rem;
   font: inherit;
   font-weight: 800;
+  text-decoration: none;
   cursor: pointer;
   transition: transform 0.16s ease, filter 0.16s ease, background-color 0.2s ease, box-shadow 0.2s ease;
   will-change: transform;
@@ -525,7 +545,7 @@ button:active:not(:disabled) {
   align-items: center;
   justify-content: center;
   gap: 0.15rem;
-  min-width: 4.5rem;
+  min-width: 4rem;
   min-height: 44px;
   border: 0;
   border-radius: 999px;
@@ -667,6 +687,13 @@ button:active:not(:disabled) {
 .emoji {
   font-size: 1.25rem;
   line-height: 1;
+}
+
+.nav-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
 }
 
 .field-row {
