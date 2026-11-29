@@ -102,22 +102,41 @@
     const button = event.submitter || $("registerForm").querySelector("button[type=submit]");
     setBusy(button, true);
 
+    const email = $("regEmail").value.trim();
+    const password = $("regPassword").value;
     const result = await apiFetch("/users/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         nombre: $("regNombre").value.trim(),
-        email: $("regEmail").value.trim(),
-        password: $("regPassword").value,
+        email,
+        password,
       }),
     });
 
+    if (!result.ok) {
+      setBusy(button, false);
+      return showAlert(result.error);
+    }
+
+    const loginResult = await apiFetch("/users/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ username: email, password }),
+    });
     setBusy(button, false);
-    if (!result.ok) return showAlert(result.error);
+
+    if (loginResult.ok) {
+      token = loginResult.data.access_token;
+      localStorage.setItem("vcf_token", token);
+      $("registerForm").reset();
+      await showDashboard();
+      return;
+    }
 
     $("registerForm").reset();
     if ($("registerForm").hidden === false) toggleAuthMode();
-    showAlert("Cuenta creada. Ahora inicia sesión.", "success");
+    showAlert("Cuenta creada. Inicia sesión con tu correo y contraseña.", "success");
   }
 
   async function handleLogin(event) {
