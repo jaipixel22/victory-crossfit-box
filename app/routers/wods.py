@@ -66,7 +66,12 @@ def get_wods(
 ):
     return (
         db.query(WOD)
-        .order_by(WOD.fecha_programada.desc(), WOD.created_at.desc(), WOD.id.desc())
+        .order_by(
+            WOD.is_pinned.desc(),
+            WOD.fecha_programada.desc(),
+            WOD.created_at.desc(),
+            WOD.id.desc(),
+        )
         .offset(skip)
         .limit(limit)
         .all()
@@ -78,6 +83,6 @@ def get_wod_by_date(fecha_prog: date, db: Session = Depends(get_db)):
     return (
         db.query(WOD)
         .filter(WOD.fecha_programada == fecha_prog)
-        .order_by(WOD.created_at.desc(), WOD.id.desc())
+        .order_by(WOD.is_pinned.desc(), WOD.created_at.desc(), WOD.id.desc())
         .all()
     )

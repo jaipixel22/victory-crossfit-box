@@ -124,3 +124,41 @@ def test_admin_can_grant_and_revoke_admin(client, db):
         f"/users/{admin.id}/admin", json={"is_admin": False}, headers=headers
     )
     assert self_revoke.status_code == 400
+
+
+def test_admin_can_pin_wods_and_pinned_come_first(client, db):
+    admin = make_user(db, "admin-pin@victory.com", is_admin=True)
+    headers = auth_headers(admin.email)
+
+    def create_wod(titulo: str, fecha: str) -> dict:
+        response = client.post(
+            "/wods/",
+            json={
+                "titulo": titulo,
+                "tipo": "Fuerza",
+                "descripcion": "Entrenamiento de prueba",
+                "fecha_programada": fecha,
+            },
+            headers=headers,
+        )
+        assert response.status_code == 201
+        return response.json()
+
+    older = create_wod("WOD anclado", "2026-11-20")
+    newer = create_wod("WOD reciente", "2026-12-05")
+    assert newer["is_pinned"] is False
+
+    pinned = client.patch(
+        f"/wods/{older['id']}", json={"is_pinned": True}, headers=headers
+    )
+    assert pinned.status_code == 200
+    assert pinned.json()["is_pinned"] is True
+
+    listed = client.get("/wods/?limit=10").json()
+    assert [item["id"] for item in listed] == [older["id"], newer["id"]]
+
+    unpinned = client.patch(
+        f"/wods/{older['id']}", json={"is_pinned": False}, headers=headers
+    )
+    assert unpinned.status_code == 200
+    assert unpinned.json()["is_pinned"] is False

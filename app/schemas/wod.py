@@ -8,6 +8,7 @@ class WODBase(BaseModel):
     tipo: str = Field(min_length=1, max_length=50)
     descripcion: str = Field(min_length=1)
     fecha_programada: date
+    is_pinned: bool = False
 
 
 class WODCreate(WODBase):
@@ -19,6 +20,7 @@ class WODUpdate(BaseModel):
     tipo: str | None = Field(default=None, min_length=1, max_length=50)
     descripcion: str | None = Field(default=None, min_length=1)
     fecha_programada: date | None = None
+    is_pinned: bool | None = None
 
 
 class WODResponse(WODBase):

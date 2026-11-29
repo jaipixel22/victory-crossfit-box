@@ -206,6 +206,7 @@
     setVisible($("bottomNav"), true);
     setVisible($("btnLogout"), true);
     setVisible($("btnMenu"), true);
+    setVisible($("brandMark"), true);
     setVisible($("dashAlert"), false);
 
     await Promise.allSettled([loadProfile(), loadWods(true), loadMembershipData()]);
@@ -336,11 +337,20 @@
       const main = makeElement("div", "admin-title");
       main.append(
         makeElement("span", "", `${wod.titulo} · ${wod.tipo}`),
-        makeElement("span", "admin-meta", formatDate(wod.fecha_programada)),
+        makeElement(
+          "span",
+          "admin-meta",
+          `${formatDate(wod.fecha_programada)}${wod.is_pinned ? " · Anclado" : ""}`,
+        ),
       );
 
       const actions = makeElement("div", "admin-actions");
       actions.append(
+        actionButton(
+          wod.is_pinned ? "btn btn-chip btn-small" : "btn btn-ghost btn-small",
+          wod.is_pinned ? "Desanclar" : "Anclar",
+          () => handleWodPin(wod),
+        ),
         actionButton("btn btn-chip btn-small", "Editar", () => fillWodForm(wod)),
         actionButton("btn btn-danger btn-small", "Eliminar", () => handleWodDelete(wod.id)),
       );
@@ -403,6 +413,18 @@
     if (!result.ok) return showDashAlert(result.error);
 
     showDashAlert("WOD eliminado.", "success");
+    await Promise.all([loadWods(true), loadAdminWods()]);
+  }
+
+  async function handleWodPin(wod) {
+    const result = await apiFetch(`/wods/${wod.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_pinned: !wod.is_pinned }),
+    });
+    if (!result.ok) return showDashAlert(result.error);
+
+    showDashAlert(wod.is_pinned ? "WOD desanclado." : "WOD anclado al inicio.", "success");
     await Promise.all([loadWods(true), loadAdminWods()]);
   }
 
@@ -563,12 +585,13 @@
 
     const fragment = document.createDocumentFragment();
     wods.forEach((wod) => {
-      const card = makeElement("article", "wod-card");
+      const card = makeElement("article", `wod-card${wod.is_pinned ? " is-pinned" : ""}`);
       const head = makeElement("div", "wod-head");
       const info = makeElement("div");
       const type = makeElement("span", "badge badge-warm", wod.tipo);
       const title = makeElement("h3", "wod-title", wod.titulo);
       info.append(type, title);
+      if (wod.is_pinned) info.append(makeElement("span", "badge badge-pin", "Anclado"));
       head.append(info, makeElement("span", "wod-date", formatDate(wod.fecha_programada)));
       card.append(head, makeElement("p", "wod-desc", wod.descripcion));
       fragment.append(card);
