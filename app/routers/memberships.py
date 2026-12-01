@@ -3,13 +3,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.auth import get_current_admin, get_current_user
 from app.core.database import get_db
 from app.models.membership import MembershipPayment, PaymentStatus, Plan
 from app.models.user import User
 from app.schemas.membership import (
+    AthleteResponse,
     PaymentCreate,
     PaymentResponse,
     PlanCreate,
@@ -127,6 +128,87 @@ def get_my_memberships(
     if changed:
         db.commit()
     return payments
+
+
+@router.get("/athletes", response_model=list[AthleteResponse])
+def get_athletes_overview(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    users = db.query(User).order_by(User.nombre.asc(), User.id.asc()).all()
+    payments = (
+        db.query(MembershipPayment)
+        .options(joinedload(MembershipPayment.plan))
+        .order_by(MembershipPayment.fecha_fin.desc(), MembershipPayment.id.desc())
+        .all()
+    )
+
+    payments_by_user: dict[int, list[MembershipPayment]] = {}
+    changed = False
+    for payment in payments:
+        changed = sync_payment_status(payment) or changed
+        payments_by_user.setdefault(payment.user_id, []).append(payment)
+    if changed:
+        db.commit()
+
+    today = date.today()
+    result = []
+    for user in users:
+        history = payments_by_user.get(user.id, [])
+        active = next(
+            (
+                payment
+                for payment in history
+                if payment.estado == PaymentStatus.ACTIVO and payment.fecha_fin >= today
+            ),
+            None,
+        )
+        pending = next(
+            (payment for payment in history if payment.estado == PaymentStatus.PENDIENTE),
+            None,
+        )
+        expired = next(
+            (payment for payment in history if payment.estado == PaymentStatus.VENCIDO),
+            None,
+        )
+
+        if active:
+            estado = "activo"
+            membership = active
+            dias_restantes = (active.fecha_fin - today).days
+            debe_mensualidad = False
+        elif pending:
+            estado = "pendiente"
+            membership = pending
+            dias_restantes = None
+            debe_mensualidad = False
+        elif expired:
+            estado = "vencido"
+            membership = expired
+            dias_restantes = (expired.fecha_fin - today).days
+            debe_mensualidad = True
+        else:
+            estado = "sin_membresia"
+            membership = None
+            dias_restantes = None
+            debe_mensualidad = True
+
+        result.append(
+            AthleteResponse(
+                id=user.id,
+                nombre=user.nombre,
+                email=user.email,
+                is_active=user.is_active,
+                is_admin=user.is_admin,
+                estado_membresia=estado,
+                plan=membership.plan.nombre if membership and membership.plan else None,
+                fecha_inicio=membership.fecha_inicio if membership else None,
+                fecha_fin=membership.fecha_fin if membership else None,
+                dias_restantes=dias_restantes,
+                debe_mensualidad=debe_mensualidad,
+            )
+        )
+    return result
 
 
 @router.get("/payments/pending", response_model=list[PaymentResponse])

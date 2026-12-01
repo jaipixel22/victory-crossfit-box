@@ -310,12 +310,15 @@
     ["adminWodPanel", "adminPaymentPanel", "adminPlanPanel", "adminUserPanel"].forEach((id) => {
       setVisible($(id), isAdmin);
     });
+    ["menuAthletes", "navAthletes"].forEach((id) => setVisible($(id), isAdmin));
+    $("bottomNav").classList.toggle("is-admin", isAdmin);
     setVisible($("profileRole"), isAdmin);
+    if (!isAdmin && !$("tabAthletes").hidden) switchTab("wods");
   }
 
   async function loadAdminData() {
     await loadAdminUsers();
-    await Promise.allSettled([loadAdminWods(), loadAdminPlans(), loadPendingPayments()]);
+    await Promise.allSettled([loadAdminWods(), loadAdminPlans(), loadPendingPayments(), loadAthletes()]);
   }
 
   function stopPaymentPolling() {
@@ -327,7 +330,9 @@
     stopPaymentPolling();
     if (!isAdmin) return;
     paymentPollTimer = setInterval(() => {
-      if (!document.hidden && isAdmin) loadPendingPayments();
+      if (document.hidden || !isAdmin) return;
+      loadPendingPayments();
+      if (!$("tabAthletes").hidden) loadAthletes();
     }, PAYMENT_POLL_MS);
   }
 
@@ -342,6 +347,67 @@
     } finally {
       setBusy(button, false);
     }
+  }
+
+  async function loadAthletes() {
+    const result = await apiFetch("/memberships/athletes");
+    const list = $("athleteList");
+    const summary = $("athleteSummary");
+
+    if (!result.ok) {
+      list.replaceChildren(makeElement("p", "alert error", result.error));
+      summary.textContent = "No se pudieron cargar los atletas.";
+      return;
+    }
+
+    const athletes = Array.isArray(result.data) ? result.data : [];
+    const owing = athletes.filter((athlete) => athlete.debe_mensualidad).length;
+    const totalLabel = athletes.length === 1 ? "1 atleta registrado" : `${athletes.length} atletas registrados`;
+    const owingLabel = owing === 1 ? "1 debe mensualidad" : `${owing} deben mensualidad`;
+    summary.textContent = `${totalLabel} · ${owingLabel}`;
+
+    list.replaceChildren();
+    if (athletes.length === 0) {
+      list.append(makeElement("p", "muted small", "No hay atletas registrados."));
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    athletes.forEach((athlete) => {
+      const row = makeElement("div", "admin-row");
+      const main = makeElement("div", "admin-title");
+      const flags = [athlete.is_admin ? "Admin" : null, athlete.is_active ? null : "Inactivo"].filter(Boolean);
+      main.append(
+        makeElement("span", "", athlete.nombre),
+        makeElement("span", "admin-meta", `${athlete.email}${flags.length ? ` · ${flags.join(" · ")}` : ""}`),
+      );
+
+      const status = makeElement("div", "athlete-status");
+      let badgeClass = "badge badge-red";
+      let badgeText = "Debe mensualidad";
+      let detail = "Sin membresía registrada";
+
+      if (athlete.estado_membresia === "activo") {
+        badgeClass = "badge badge-green";
+        badgeText = "Al día";
+        const days = athlete.dias_restantes;
+        const daysText = days === 0 ? "Vence hoy" : `${days} día${days === 1 ? "" : "s"}`;
+        detail = `${athlete.plan || "Plan"} · Vence ${formatDate(athlete.fecha_fin)} · ${daysText}`;
+      } else if (athlete.estado_membresia === "pendiente") {
+        badgeClass = "badge badge-warm";
+        badgeText = "Pago en revisión";
+        detail = `${athlete.plan || "Plan"} · Reportado`;
+      } else if (athlete.estado_membresia === "vencido") {
+        badgeText = "Mensualidad vencida";
+        const days = Math.abs(athlete.dias_restantes || 0);
+        detail = `${athlete.plan || "Plan"} · Venció ${formatDate(athlete.fecha_fin)} · ${days} día${days === 1 ? "" : "s"}`;
+      }
+
+      status.append(makeElement("span", badgeClass, badgeText), makeElement("span", "admin-meta", detail));
+      row.append(main, status);
+      fragment.append(row);
+    });
+    list.append(fragment);
   }
 
   async function loadAdminUsers() {
@@ -805,7 +871,7 @@
   }
 
   function switchTab(tab) {
-    ["wods", "membership", "location", "profile"].forEach((name) => {
+    ["wods", "membership", "athletes", "location", "profile"].forEach((name) => {
       const suffix = name.charAt(0).toUpperCase() + name.slice(1);
       const panel = $(`tab${suffix}`);
       const button = $(`nav${suffix}`);
@@ -816,6 +882,7 @@
     });
     closeMenu();
     if (tab === "membership" && isAdmin) loadPendingPayments();
+    if (tab === "athletes" && isAdmin) loadAthletes();
   }
 
   function selectedAdminUserId() {
@@ -887,11 +954,18 @@
     $("refreshPayments").addEventListener("click", (event) => {
       refreshPendingPayments(event.currentTarget);
     });
+    $("refreshAthletes").addEventListener("click", (event) => {
+      const button = event.currentTarget;
+      setBusy(button, true);
+      loadAthletes().finally(() => setBusy(button, false));
+    });
     $("adminPaymentPanel").addEventListener("toggle", () => {
       if ($("adminPaymentPanel").open && isAdmin) loadPendingPayments();
     });
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && isAdmin) loadPendingPayments();
+      if (document.hidden || !isAdmin) return;
+      loadPendingPayments();
+      if (!$("tabAthletes").hidden) loadAthletes();
     });
     document.querySelectorAll("[data-tab]").forEach((button) => {
       button.addEventListener("click", () => switchTab(button.dataset.tab));

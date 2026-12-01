@@ -56,3 +56,17 @@ class PaymentResponse(BaseModel):
     @property
     def is_current(self) -> bool:
         return self.estado == PaymentStatus.ACTIVO and self.fecha_fin >= date.today()
+
+
+class AthleteResponse(BaseModel):
+    id: int
+    nombre: str
+    email: str
+    is_active: bool
+    is_admin: bool
+    estado_membresia: Literal["activo", "pendiente", "vencido", "sin_membresia"]
+    plan: str | None = None
+    fecha_inicio: date | None = None
+    fecha_fin: date | None = None
+    dias_restantes: int | None = None
+    debe_mensualidad: bool

@@ -49,6 +49,7 @@
             <div class="menu-list">
                 <button type="button" id="menuWods" class="menu-item" data-tab="wods" role="tab" aria-selected="true" aria-controls="tabWods"><span class="menu-dot" aria-hidden="true"></span>WODs</button>
                 <button type="button" id="menuMembership" class="menu-item" data-tab="membership" role="tab" aria-selected="false" aria-controls="tabMembership"><span class="menu-dot" aria-hidden="true"></span>Membresía</button>
+                <button type="button" id="menuAthletes" class="menu-item" data-tab="athletes" role="tab" aria-selected="false" aria-controls="tabAthletes" hidden><span class="menu-dot" aria-hidden="true"></span>Atletas registrados</button>
                 <button type="button" id="menuLocation" class="menu-item" data-tab="location" role="tab" aria-selected="false" aria-controls="tabLocation"><span class="menu-dot" aria-hidden="true"></span>Cómo ubicar el Box</button>
                 <button type="button" id="menuProfile" class="menu-item" data-tab="profile" role="tab" aria-selected="false" aria-controls="tabProfile"><span class="menu-dot" aria-hidden="true"></span>Perfil</button>
             </div>
@@ -230,6 +231,15 @@
                 </div>
             </section>
 
+            <section id="tabAthletes" class="section" role="tabpanel" aria-labelledby="navAthletes" hidden>
+                <div class="section-head">
+                    <h2 class="section-title">Atletas registrados</h2>
+                    <button type="button" class="btn btn-chip" id="refreshAthletes">Actualizar</button>
+                </div>
+                <p id="athleteSummary" class="muted small">Cargando atletas...</p>
+                <div id="athleteList" class="form-stack"></div>
+            </section>
+
             <section id="tabLocation" class="section" role="tabpanel" aria-labelledby="navLocation" hidden>
                 <h2 class="section-title">Cómo ubicar el Box</h2>
                 <div class="card card-soft form-stack">
@@ -299,6 +309,9 @@
             </button>
             <button type="button" class="nav-item" id="navMembership" data-tab="membership" role="tab" aria-selected="false" aria-controls="tabMembership">
                 <span class="emoji" aria-hidden="true">💳</span>Membresía
+            </button>
+            <button type="button" class="nav-item" id="navAthletes" data-tab="athletes" role="tab" aria-selected="false" aria-controls="tabAthletes" hidden>
+                <span class="emoji" aria-hidden="true">🏅</span>Atletas
             </button>
             <button type="button" class="nav-item" id="navLocation" data-tab="location" role="tab" aria-selected="false" aria-controls="tabLocation">
                 <span class="nav-dot" aria-hidden="true"></span>Ubicación
