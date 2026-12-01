@@ -964,6 +964,14 @@ button:active:not(:disabled) {
   cursor: pointer;
 }
 
+.admin-tools {
+  margin: 0.35rem 0 0.6rem;
+}
+
+.admin-tools .btn {
+  flex: 0 1 auto;
+}
+
 .admin-row {
   display: flex;
   align-items: center;

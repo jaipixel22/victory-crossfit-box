@@ -160,6 +160,9 @@
 
                 <details id="adminPaymentPanel" class="admin-panel" hidden>
                     <summary class="admin-summary">Pagos pendientes de aprobación</summary>
+                    <div class="row-actions admin-tools">
+                        <button type="button" class="btn btn-chip btn-small" id="refreshPayments">Actualizar pagos</button>
+                    </div>
                     <div id="pendingPayments" class="form-stack"></div>
                 </details>
 
@@ -207,6 +210,7 @@
                             <select id="planSelect" required>
                                 <option value="">Selecciona un plan...</option>
                             </select>
+                            <p id="payPlanHint" class="muted small" hidden>No hay planes activos disponibles. Pide al administrador que cree uno.</p>
                         </div>
                         <div class="field">
                             <label for="metodoPago">Método de pago</label>
@@ -221,7 +225,7 @@
                             <label for="referenciaPago">Referencia (opcional)</label>
                             <input type="text" id="referenciaPago" maxlength="100" placeholder="Nro. de referencia">
                         </div>
-                        <button type="submit" class="btn btn-success">Reportar pago</button>
+                        <button type="submit" class="btn btn-success" id="paySubmit">Reportar pago</button>
                     </form>
                 </div>
             </section>

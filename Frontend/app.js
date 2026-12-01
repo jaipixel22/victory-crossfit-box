@@ -2,6 +2,7 @@
   const API_URL = window.VCF_API_URL || window.location.origin;
   const WOD_PAGE_SIZE = 10;
   const ADMIN_PAGE_SIZE = 100;
+  const PAYMENT_POLL_MS = 15000;
   const THEME_KEY = "vcf_theme";
 
   let token = localStorage.getItem("vcf_token");
@@ -13,6 +14,8 @@
   let adminUsers = [];
   let dashAlertTimer = null;
   let dashAlertExitTimer = null;
+  let paymentPollTimer = null;
+  let pendingPaymentsLoading = false;
   const storedTheme = localStorage.getItem(THEME_KEY);
   let themeMode = ["dark", "light", "auto"].includes(storedTheme) ? storedTheme : "auto";
   const themeQuery = window.matchMedia
@@ -245,6 +248,7 @@
   }
 
   function logout() {
+    stopPaymentPolling();
     localStorage.removeItem("vcf_token");
     token = null;
     currentUser = null;
@@ -265,7 +269,12 @@
     hideDashAlert(true);
 
     await Promise.allSettled([loadProfile(), loadWods(true), loadMembershipData()]);
-    if (isAdmin) await loadAdminData();
+    if (isAdmin) {
+      await loadAdminData();
+      startPaymentPolling();
+    } else {
+      stopPaymentPolling();
+    }
   }
 
   async function loadProfile() {
@@ -307,6 +316,32 @@
   async function loadAdminData() {
     await loadAdminUsers();
     await Promise.allSettled([loadAdminWods(), loadAdminPlans(), loadPendingPayments()]);
+  }
+
+  function stopPaymentPolling() {
+    clearInterval(paymentPollTimer);
+    paymentPollTimer = null;
+  }
+
+  function startPaymentPolling() {
+    stopPaymentPolling();
+    if (!isAdmin) return;
+    paymentPollTimer = setInterval(() => {
+      if (!document.hidden && isAdmin) loadPendingPayments();
+    }, PAYMENT_POLL_MS);
+  }
+
+  async function refreshPendingPayments(button = null) {
+    if (!isAdmin) return;
+    setBusy(button, true);
+    try {
+      await loadAdminUsers();
+      if (await loadPendingPayments()) {
+        showDashAlert("Pagos pendientes actualizados.", "success");
+      }
+    } finally {
+      setBusy(button, false);
+    }
   }
 
   async function loadAdminUsers() {
@@ -564,45 +599,53 @@
   }
 
   async function loadPendingPayments() {
-    const result = await apiFetch("/memberships/payments/pending");
+    if (pendingPaymentsLoading) return false;
+    pendingPaymentsLoading = true;
     const list = $("pendingPayments");
 
-    if (!result.ok) {
-      list.replaceChildren(makeElement("p", "alert error", result.error));
-      return;
+    try {
+      const result = await apiFetch("/memberships/payments/pending");
+
+      if (!result.ok) {
+        list.replaceChildren(makeElement("p", "alert error", result.error));
+        return false;
+      }
+
+      const payments = Array.isArray(result.data) ? result.data : [];
+      list.replaceChildren();
+      if (payments.length === 0) {
+        list.append(makeElement("p", "muted small", "No hay pagos pendientes."));
+        return true;
+      }
+
+      const fragment = document.createDocumentFragment();
+      payments.forEach((payment) => {
+        const user = adminUsers.find((item) => item.id === payment.user_id);
+        const row = makeElement("div", "admin-row");
+        const main = makeElement("div", "admin-title");
+        main.append(
+          makeElement("span", "", `${user ? user.email : `Usuario #${payment.user_id}`} · ${formatMoney(payment.monto_pagado)}`),
+          makeElement(
+            "span",
+            "admin-meta",
+            `${payment.metodo_pago} · ${formatDate(payment.fecha_inicio)} - ${formatDate(payment.fecha_fin)}${payment.referencia ? ` · Ref. ${payment.referencia}` : ""}`,
+          ),
+        );
+
+        const actions = makeElement("div", "admin-actions");
+        actions.append(
+          actionButton("btn btn-chip btn-small", "Aprobar", () => handlePaymentDecision(payment.id, "approve")),
+          actionButton("btn btn-danger btn-small", "Rechazar", () => handlePaymentDecision(payment.id, "reject")),
+        );
+
+        row.append(main, actions);
+        fragment.append(row);
+      });
+      list.append(fragment);
+      return true;
+    } finally {
+      pendingPaymentsLoading = false;
     }
-
-    const payments = Array.isArray(result.data) ? result.data : [];
-    list.replaceChildren();
-    if (payments.length === 0) {
-      list.append(makeElement("p", "muted small", "No hay pagos pendientes."));
-      return;
-    }
-
-    const fragment = document.createDocumentFragment();
-    payments.forEach((payment) => {
-      const user = adminUsers.find((item) => item.id === payment.user_id);
-      const row = makeElement("div", "admin-row");
-      const main = makeElement("div", "admin-title");
-      main.append(
-        makeElement("span", "", `${user ? user.email : `Usuario #${payment.user_id}`} · ${formatMoney(payment.monto_pagado)}`),
-        makeElement(
-          "span",
-          "admin-meta",
-          `${payment.metodo_pago} · ${formatDate(payment.fecha_inicio)} - ${formatDate(payment.fecha_fin)}${payment.referencia ? ` · Ref. ${payment.referencia}` : ""}`,
-        ),
-      );
-
-      const actions = makeElement("div", "admin-actions");
-      actions.append(
-        actionButton("btn btn-chip btn-small", "Aprobar", () => handlePaymentDecision(payment.id, "approve")),
-        actionButton("btn btn-danger btn-small", "Rechazar", () => handlePaymentDecision(payment.id, "reject")),
-      );
-
-      row.append(main, actions);
-      fragment.append(row);
-    });
-    list.append(fragment);
   }
 
   async function handlePaymentDecision(paymentId, decision) {
@@ -707,13 +750,17 @@
 
     if (plansResult.ok) {
       const select = $("planSelect");
+      const plans = Array.isArray(plansResult.data) ? plansResult.data : [];
       select.replaceChildren(new Option("Selecciona un plan...", ""));
-      (Array.isArray(plansResult.data) ? plansResult.data : []).forEach((plan) => {
+      plans.forEach((plan) => {
         select.add(new Option(
           `${plan.nombre} - ${formatMoney(plan.precio)} (${plan.duracion_dias} días)`,
           String(plan.id),
         ));
       });
+      select.disabled = plans.length === 0;
+      $("paySubmit").disabled = plans.length === 0;
+      setVisible($("payPlanHint"), plans.length === 0);
     }
 
     if (!historyResult.ok) {
@@ -732,6 +779,9 @@
 
   async function handlePayment(event) {
     event.preventDefault();
+    const planId = Number($("planSelect").value);
+    if (!planId) return showDashAlert("Selecciona un plan activo para reportar tu pago.");
+
     const button = event.submitter || $("payForm").querySelector("button[type=submit]");
     setBusy(button, true);
 
@@ -739,7 +789,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        plan_id: Number($("planSelect").value),
+        plan_id: planId,
         metodo_pago: $("metodoPago").value,
         referencia: $("referenciaPago").value.trim() || null,
       }),
@@ -751,6 +801,7 @@
     $("referenciaPago").value = "";
     showDashAlert("Pago reportado. Queda pendiente de aprobación.", "success");
     await loadMembershipData();
+    if (isAdmin) await loadPendingPayments();
   }
 
   function switchTab(tab) {
@@ -764,6 +815,7 @@
       if (menuButton) menuButton.setAttribute("aria-selected", String(name === tab));
     });
     closeMenu();
+    if (tab === "membership" && isAdmin) loadPendingPayments();
   }
 
   function selectedAdminUserId() {
@@ -832,6 +884,15 @@
     $("menuLogout").addEventListener("click", logout);
     $("refreshWods").addEventListener("click", () => loadWods(true));
     $("loadMoreWods").addEventListener("click", () => loadWods(false));
+    $("refreshPayments").addEventListener("click", (event) => {
+      refreshPendingPayments(event.currentTarget);
+    });
+    $("adminPaymentPanel").addEventListener("toggle", () => {
+      if ($("adminPaymentPanel").open && isAdmin) loadPendingPayments();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && isAdmin) loadPendingPayments();
+    });
     document.querySelectorAll("[data-tab]").forEach((button) => {
       button.addEventListener("click", () => switchTab(button.dataset.tab));
     });
